@@ -2,8 +2,9 @@ import { neuerStand } from './spiel.js';
 export const SCHLUESSEL = 'mondkrug.v1';
 
 const liste = (l, n) => Array.isArray(l) && l.length === n;
+export const gueltigesSpiel = g => ['start', 'loesung', 'werte', 'notizen', 'gewertet', 'aufgedeckt'].every(k => liste(g?.[k], 81)) && liste(g.einheiten, 27) && Array.isArray(g.verlauf);
 const gueltig = z => z && z.v === 1 && Number.isFinite(z.gesamt) && z.stufen?.[5] && z.folge?.[5] && z.einstellungen && liste(z.sammlung, 30) && Array.isArray(z.letzteAufgaben) &&
-  (z.spiel === null || ['start', 'loesung', 'werte', 'notizen', 'gewertet', 'aufgedeckt'].every(k => liste(z.spiel?.[k], 81)) && liste(z.spiel.einheiten, 27) && Array.isArray(z.spiel.verlauf));
+  (z.spiel === null || gueltigesSpiel(z.spiel));
 
 export function lade(ablage = globalThis.localStorage) {
   let text = null;

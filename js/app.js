@@ -4,6 +4,8 @@ import { rang, GEFAESSE } from './fortschritt.js';
 import { NACHBARN, EINHEITEN, zeile, spalte } from './sudoku.js';
 import { AUFGABEN } from './aufgaben.js';
 import { klang, schalte } from './ton.js';
+import { bereite, spur } from './abgleich.js';
+import { verbinde, melde, trenne, gleicheAb, plane, konto, lage } from './konto.js';
 
 const $ = s => document.querySelector(s);
 const el = Object.fromEntries([...document.querySelectorAll('[id]')].map(e => [e.id, e]));
@@ -15,8 +17,13 @@ const sicher = t => { const d = document.createElement('i'); d.textContent = t; 
 const INFO = [null, 'Zum Reinkommen', 'Genauer hinschauen', 'Paare und Ausschluss', 'Drillinge und X-Wing', 'Ketten und Flügel'];
 
 let z = lade(), ansicht = 'start', wahl = 40, notizmodus = false, schritt = 0, stopp = null, nachklang = false;
+bereite(z); let letzteSpur = spur(z);
 
-function speichern() { el.warnung.hidden = sichere(z); el.warnung.textContent = 'Dein Spielstand lässt sich gerade nicht speichern. Vielleicht ist der Speicher voll oder das Fenster ist privat.'; }
+function speichern() {
+  const neu = spur(z);
+  if (neu !== letzteSpur) { letzteSpur = neu; z.abgleich.spielAm = Date.now(); plane(); }
+  el.warnung.hidden = sichere(z); el.warnung.textContent = 'Dein Spielstand lässt sich gerade nicht speichern. Vielleicht ist der Speicher voll oder das Fenster ist privat.';
+}
 const sag = t => { el.ansage.textContent = ''; requestAnimationFrame(() => el.ansage.textContent = t); };
 
 // ---------- Ansichten
@@ -37,6 +44,7 @@ const laeuft = () => z.spiel && !z.spiel.fertig;
 
 function maleStart() {
   el.gruss.textContent = z.name ? `Schön, dass du da bist, ${z.name}.` : 'Schön, dass du da bist.';
+  el.hinweis.hidden = !lage.abgelaufen;
   el.weiter.hidden = !laeuft();
   if (laeuft()) el.weiter.textContent = `${S.STUFEN[z.spiel.stufe].name} weiterspielen`;
   el.stufen.innerHTML = [1, 2, 3, 4, 5].map(s => { const t = z.stufen[s];
@@ -200,9 +208,15 @@ function maleSammlung() {
 }
 
 // ---------- Dialoge
+// Das close-Ereignis kommt verspätet. Ist dann schon der nächste Dialog offen, gilt es nicht für ihn.
+let schluss = null;
+el.dialog.addEventListener('close', () => { if (!el.dialog.open) schluss?.(); });
 function oeffne(html) {
+  schluss?.();
   el.dialog.innerHTML = `<form method="dialog">${html}</form>`; el.dialog.returnValue = ''; el.dialog.showModal();
-  return new Promise(ok => el.dialog.addEventListener('close', () => ok(el.dialog.returnValue), { once: true }));
+  // Nebenknöpfe schließen selbst. So löst die Eingabetaste immer den Hauptknopf aus.
+  for (const b of el.dialog.querySelectorAll('.neben')) { b.type = 'button'; b.onclick = () => el.dialog.close(b.value); }
+  return new Promise(ok => { schluss = () => { schluss = null; ok(el.dialog.returnValue); }; });
 }
 const frage = async (titel, text, ja) => await oeffne(`<h2>${titel}</h2><p>${text}</p><div class="knoepfe"><button class="neben" value="">Abbrechen</button><button class="haupt" value="ja">${ja}</button></div>`) === 'ja';
 async function einstellungen() {
@@ -211,10 +225,27 @@ async function einstellungen() {
     <label>Darstellung<select id="design"><option value="auto">Wie das Gerät</option><option value="hell">Hell</option><option value="dunkel">Dunkel</option></select></label>
     <label class="schalter">Töne<input type="checkbox" id="ton" ${e.ton ? 'checked' : ''}></label>
     <p><small>Am Mac: Pfeiltasten bewegen, 1 bis 9 setzen, Rücktaste löscht. N schaltet Notizen, Z nimmt zurück, P macht Pause, T zeigt einen Tipp.</small></p>
-    <p><small>Name und Spielstand bleiben auf diesem Gerät.</small></p><div class="knoepfe"><button class="haupt" value="ja">Fertig</button></div>`);
+    <div class="konto"><b>Mehrere Geräte</b><small>${konto() ? `Verbunden mit ${sicher(konto())}. ${sicher(lage.fehler || (lage.zuletzt ? `Zuletzt abgeglichen um ${new Date(lage.zuletzt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr.` : 'Noch nicht abgeglichen.'))}` : 'Dein Spielstand liegt nur auf diesem Gerät.'}</small>
+      <button class="neben" value="${konto() ? 'trennen' : 'konto'}">${konto() ? 'Dieses Gerät trennen' : 'Geräte verbinden'}</button></div>
+    <div class="knoepfe"><button class="haupt" value="ja">Fertig</button></div>`);
   $('#design').value = e.design;
   $('#design').onchange = x => { e.design = x.target.value; design(); }; $('#ton').onchange = x => { e.ton = x.target.checked; design(); }; $('#name').oninput = x => { z.name = x.target.value.trim(); };
-  await p; speichern(); maleStart();
+  const wahl = await p; speichern(); maleStart();
+  if (wahl === 'konto') return anmelden();
+  if (wahl === 'trennen' && await frage('Gerät trennen?', 'Deine Punkte und Gefäße bleiben auf diesem Gerät. Neues wird nicht mehr abgeglichen.', 'Trennen')) trenne();
+}
+async function anmelden() {
+  const p = oeffne(`<h2>Geräte verbinden</h2><p>Melde dich auf jedem Gerät mit deinem Konto aus der Karteikarten-App „Lernen“ an. Dann sind Punkte, Gefäße und dein angefangenes Rätsel überall gleich.</p>
+    <p><small>Sind zwei Rätsel angefangen, bleibt das zuletzt gespielte. Dein Name bleibt auf diesem Gerät.</small></p>
+    <label>E-Mail<input type="email" id="mail" autocomplete="username" required></label><label>Passwort<input type="password" id="passwort" autocomplete="current-password" required></label>
+    <p id="meldefehler" role="alert"></p><div class="knoepfe"><button class="neben" value="">Abbrechen</button><button class="haupt" id="verbinden" value="ja">Verbinden</button></div>`);
+  $('#dialog form').onsubmit = async e => {
+    e.preventDefault(); const b = $('#verbinden'), m = $('#meldefehler'); if (b.disabled) return;
+    b.disabled = true; b.textContent = 'Verbinde …'; m.textContent = '';
+    try { await melde($('#mail').value.trim(), $('#passwort').value); if (b.isConnected) el.dialog.close('ja'); } catch (f) { m.textContent = f.message; b.disabled = false; b.textContent = 'Verbinden'; }
+  };
+  $('#mail').focus();
+  if (await p === 'ja') { await oeffne(`<h2>${lage.fehler ? 'Fast fertig' : 'Verbunden'}</h2><p>${lage.fehler || 'Dieses Gerät gleicht jetzt automatisch ab, sobald du Internet hast.'}</p><div class="knoepfe"><button class="haupt" value="ja">Gut</button></div>`); gleicheAb(); }
 }
 async function begruesse() {
   const p = oeffne(`<h2>Hallo! Wie heißt du?</h2><label><span class="nurlesen">Dein Name</span><input type="text" id="name" maxlength="30" autocomplete="off"></label><p><small>Dein Name bleibt auf diesem Gerät. Du kannst das Feld auch leer lassen.</small></p><div class="knoepfe"><button class="haupt" value="ja">Los geht’s</button></div>`);
@@ -252,6 +283,22 @@ document.addEventListener('keydown', e => {
 });
 for (const art of ['pointerdown', 'keydown']) document.addEventListener(art, () => S.regung(z), true);
 
+// ---------- Abgleich mit anderen Geräten
+const gleichStart = () => { if (ansicht === 'start') maleStart(); };
+const abgleich = {
+  stand: () => z,
+  // Aufgabe, Dialog und Schlussansicht nicht unterbrechen
+  frei: () => !el.dialog.open && (ansicht !== 'spiel' || el.auszeit.hidden && el.ende.hidden),
+  nimm(getauscht) {
+    letzteSpur = spur(z); speichern();
+    if (!getauscht) return ansicht === 'spiel' ? undefined : zeigeNurAnsicht();
+    notizmodus = false; schritt = 0; wahl = z.spiel ? Math.max(0, z.spiel.werte.indexOf(0)) : 40;
+    if (ansicht === 'spiel' && !z.spiel) { ansicht = 'start'; zeige('start'); } else zeigeNurAnsicht();
+    if (ansicht === 'spiel') sag('Stand vom anderen Gerät übernommen.');
+  },
+  melde: gleichStart,
+};
+
 // ---------- Uhr und Sichern
 let zuletzt = performance.now(), takte = 0;
 setInterval(() => {
@@ -262,7 +309,7 @@ setInterval(() => {
   maleTippknopf(); if (++takte % 5 === 0) speichern();
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) speichern(); });
-addEventListener('storage', e => { if (e.key === SCHLUESSEL && e.newValue) { z = lade(); beendeAufgabe(); nachklang = false; design(); if (ansicht === 'spiel' && z.spiel) S.pause(z, true); zeigeNurAnsicht(); } });
+addEventListener('storage', e => { if (e.key === SCHLUESSEL && e.newValue) { z = lade(); bereite(z); letzteSpur = spur(z); beendeAufgabe(); nachklang = false; design(); if (ansicht === 'spiel' && z.spiel) S.pause(z, true); zeigeNurAnsicht(); } });
 function zeigeNurAnsicht() { ({ start: maleStart, spiel: maleSpiel, sammlung: maleSammlung })[ansicht](); }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', design);
 
@@ -270,5 +317,6 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', design);
 design();
 if (laeuft()) { S.pause(z, true); wahl = Math.max(0, z.spiel.werte.indexOf(0)); zeige('spiel'); } else zeige('start');
 if (z.name === null) begruesse();
+verbinde(abgleich);
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js');

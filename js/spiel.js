@@ -13,18 +13,24 @@ const RUHE = 5 * 60000, SPRUNG = 5000;
 // Einheit je Stufe: ab Semi-Profi 3, sonst brächte diese Stufe je Minute weniger als Fortgeschrittene (simulation.mjs).
 const BONUS = { einheit: [0, 2, 2, 3, 3, 3], fehlerfrei: 10, tipp: 3 }; // jeweils mal Grundpunkte
 
+export const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+
 export const neuerStand = () => ({
   v: 1, name: null, einstellungen: { ton: true, design: 'auto' }, gesamt: 0,
   stufen: Object.fromEntries([1, 2, 3, 4, 5].map(s => [s, { geloest: 0, fehlerfrei: 0, best: 0, zeit: 0 }])),
   folge: { 1: [], 2: [], 3: [], 4: [], 5: [] }, sammlung: new Array(30).fill(0), letzteAufgaben: [], spiel: null,
 });
 
+// Gelöste und verworfene Rätsel: Der Abgleich holt sie nicht von einem anderen Gerät zurück.
+const erledige = z => { if (z.spiel?.id) z.erledigt = [...(z.erledigt || []).filter(i => i !== z.spiel.id), z.spiel.id].slice(-60); };
+
 export function starte(z, stufe) {
+  erledige(z);
   if (!z.folge[stufe].length) z.folge[stufe] = gemischt(RAETSEL[stufe].map((_, i) => i));
   const nr = z.folge[stufe].pop();
   const [start] = umformen([lies(RAETSEL[stufe][nr])]);
   z.spiel = {
-    stufe, nr, start, loesung: loese(start), werte: [...start], notizen: new Array(81).fill(0),
+    id: neueId(), stufe, nr, start, loesung: loese(start), werte: [...start], notizen: new Array(81).fill(0),
     gewertet: new Array(81).fill(false), aufgedeckt: new Array(81).fill(false), einheiten: new Array(27).fill(false),
     fehlerListe: {}, fehler: 0, fehlerGesamt: 0, punkte: 0, serie: 0,
     tipps: 1, tippUhr: TIPP_ABSTAND, tipp: null, zeit: 0, ruhe: 0,
@@ -85,7 +91,7 @@ function trageEin(z, c, perTipp) {
 function beende(z) {
   const g = z.spiel, basis = STUFEN[g.stufe].punkte, s = z.stufen[g.stufe], sauber = !g.fehlerGesamt;
   const vorher = rang(z.gesamt - g.punkte).nr;
-  g.fertig = true; g.tipp = null; g.verlauf = [];
+  erledige(z); g.fertig = true; g.tipp = null; g.verlauf = [];
   g.bilanz = { zahlen: g.punkte, fehlerfrei: sauber ? BONUS.fehlerfrei * basis : 0, tipps: g.tipps * BONUS.tipp * basis };
   plus(z, g.bilanz.fehlerfrei + g.bilanz.tipps);
   g.bilanz.rekord = s.geloest > 0 && g.punkte > s.best;
