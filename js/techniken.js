@@ -123,6 +123,55 @@ const fluegel = n => K => {
   }
 };
 
+// Lange Kette: „Stimmt der Anfang nicht, muss das Ende stimmen.“ Abwechselnd starke Verbindungen
+// (nur zwei Plätze in einer Einheit oder nur zwei Zahlen im Feld) und schwache (beides zugleich geht nicht).
+// Knoten = Feld * 10 + Zahl. Gesucht wird die kürzeste Kette mit höchstens KETTE_MAX starken Verbindungen.
+const KETTE_MAX = 6;
+function langeKette(K) {
+  const stark = new Map(), schwach = new Map(), hat = (c, d) => K.kand[c] & bit(d);
+  for (let c = 0; c < 81; c++) for (const d of ziffern(K.kand[c])) {
+    const st = new Map(), n = anzahl(K.kand[c]);
+    if (n === 2) st.set(c * 10 + ziffern(K.kand[c] & ~bit(d))[0], nichtAusser(c, K.kand[c]));
+    for (const u of [zeile(c), 9 + spalte(c), 18 + block(c)]) {
+      const s = stellen(K, u, d);
+      if (s.length === 2) { const x = s[0] === c ? s[1] : s[0]; if (!st.has(x * 10 + d)) st.set(x * 10 + d, ohne(leere(K, u).filter(y => !s.includes(y)), d)); }
+    }
+    stark.set(c * 10 + d, st);
+    schwach.set(c * 10 + d, [...NACHBARN[c].filter(x => hat(x, d)).map(x => x * 10 + d), ...ziffern(K.kand[c] & ~bit(d)).map(e => c * 10 + e)]);
+  }
+  const folgerung = (a, b) => {
+    const [ca, da, cb, db] = [a / 10 | 0, a % 10, b / 10 | 0, b % 10];
+    if (ca === cb) return da === db ? [] : ohneZahlen(K, ca, da, db);
+    if (da === db) return ohne(NACHBARN[ca].filter(c => c !== cb && sieht(c, cb) && hat(c, da)), da);
+    return sieht(ca, cb) ? lebend(K, [[ca, db], [cb, da]]) : [];
+  };
+  let best = null, grenze = KETTE_MAX;
+  for (const a of stark.keys()) {
+    // von: wahrer Knoten -> [falscher Knoten davor, wahrer Knoten davor]
+    const von = new Map(), falsch = new Set([a]);
+    let rand = [[a, null]];
+    for (let tiefe = 1; tiefe <= grenze && rand.length; tiefe++) {
+      const wahr = [];
+      for (const [f, v] of rand) for (const w of stark.get(f).keys()) if (!von.has(w)) { von.set(w, [f, v]); wahr.push(w); }
+      if (tiefe > 1) for (const w of wahr) {
+        const streicht = folgerung(a, w);
+        if (!streicht.length) continue;
+        const glieder = []; for (let x = w; x !== null; x = von.get(x)[1]) glieder.unshift([von.get(x)[0], x]);
+        if (new Set(glieder.flat()).size < glieder.length * 2) continue;
+        best = { glieder, streicht }; grenze = tiefe - 1; break;
+      }
+      rand = [];
+      for (const w of wahr) for (const f of schwach.get(w)) if (!falsch.has(f)) { falsch.add(f); rand.push([f, w]); }
+    }
+  }
+  if (!best) return;
+  const { glieder, streicht } = best;
+  // Immer paarweise: hier nicht, also dort.
+  return { kette: glieder.flat().map(k => k / 10 | 0), zahlen: glieder.flat().map(k => k % 10),
+    felder: [...new Set(glieder.flat().map(k => k / 10 | 0))], streicht, braucht: glieder.flatMap(([f, w]) => stark.get(f).get(w)) };
+}
+const ohneZahlen = (K, c, ...ds) => ziffern(K.kand[c]).filter(d => !ds.includes(d)).map(d => [c, d]);
+
 const reihe = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
 export const TECHNIKEN = [
   { id: 'letztes', stufe: 1, finde: letztes },
@@ -136,10 +185,11 @@ export const TECHNIKEN = [
   { id: 'versteckterDrilling', stufe: 4, finde: versteckt(3) },
   { id: 'xWing', stufe: 4, finde: fisch(2) },
   { id: 'nacktesQuartett', stufe: 4, finde: nackt(4) },
-  { id: 'kette', stufe: 5, finde: kette },
-  { id: 'xyWing', stufe: 5, finde: fluegel(2) },
-  { id: 'xyzWing', stufe: 5, finde: fluegel(3) },
-  { id: 'swordfish', stufe: 5, finde: fisch(3) },
+  { id: 'kette', stufe: 4, finde: kette },
+  { id: 'xyWing', stufe: 4, finde: fluegel(2) },
+  { id: 'xyzWing', stufe: 4, finde: fluegel(3) },
+  { id: 'swordfish', stufe: 4, finde: fisch(3) },
+  { id: 'langeKette', stufe: 5, finde: langeKette },
 ];
 
 export function naechsterSchritt(K, bisStufe = 5) {

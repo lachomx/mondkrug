@@ -4,6 +4,7 @@ import { rang, GEFAESSE } from './fortschritt.js';
 import { NACHBARN, EINHEITEN, zeile, spalte } from './sudoku.js';
 import { AUFGABEN } from './aufgaben.js';
 import { klang, schalte } from './ton.js';
+import { welle, plus as zeigePlus, finale, aufraeumen } from './feier.js';
 import { bereite, spur } from './abgleich.js';
 import { verbinde, melde, trenne, gleicheAb, plane, konto, lage } from './konto.js';
 
@@ -14,7 +15,7 @@ const dauer = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${s /
 const lang = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'unter 1 Minute' : m === 1 ? '1 Minute' : `${m} Minuten`; };
 const bild = (nr, gold) => `bilder/${String(nr).padStart(2, '0')}${gold ? 'g' : ''}.webp`;
 const sicher = t => { const d = document.createElement('i'); d.textContent = t; return d.innerHTML; };
-const INFO = [null, 'Zum Reinkommen', 'Genauer hinschauen', 'Paare und Ausschluss', 'Drillinge und X-Wing', 'Ketten und Flügel'];
+const INFO = [null, 'Zum Reinkommen', 'Genauer hinschauen', 'Paare und Ausschluss', 'Drillinge, X-Wing und Flügel', 'Lange Ketten, viel Geduld'];
 
 let z = lade(), ansicht = 'start', wahl = 40, notizmodus = false, schritt = 0, stopp = null, nachklang = false;
 bereite(z); let letzteSpur = spur(z);
@@ -29,7 +30,7 @@ const sag = t => { el.ansage.textContent = ''; requestAnimationFrame(() => el.an
 // ---------- Ansichten
 function zeige(neu) {
   if (ansicht === 'spiel' && neu !== 'spiel') { S.pause(z, true); beendeAufgabe(); }
-  ansicht = neu;
+  ansicht = neu; aufraeumen();
   for (const a of ['start', 'spiel', 'sammlung']) el[a].hidden = a !== neu;
   ({ start: maleStart, spiel: maleSpiel, sammlung: maleSammlung })[neu]();
   scrollTo(0, 0); speichern();
@@ -129,14 +130,23 @@ function gib(d) {
   if (notizmodus) { S.notiere(z, wahl, d); return nach(); }
   const g = z.spiel, vorher = g.punkte, was = S.setze(z, wahl, d), plus = g.punkte - vorher;
   if (!was) return;
-  if (was === 'richtig' || was === 'fertig') { sag(plus ? `Richtig, ${plus} Punkte` : 'Richtig'); klang(523, .35, .06); glanz(); }
+  if (was === 'richtig' || was === 'fertig') { sag(plus ? `Richtig, ${plus} Punkte` : 'Richtig'); klang(523, .35, .06); feiere(plus); }
   else { sag(`${d} passt hier nicht. ${was === 'aufgabe' ? 'Zeit für eine kurze Pause.' : `Noch ${3 - g.fehler} frei.`}`); klang(170, .3, .1); }
-  if (was === 'fertig') klang(784, 1.6);
   nach();
 }
-function glanz() {
-  for (const u of z.spiel.neueEinheiten || []) for (const c of EINHEITEN[u]) { felder[c].classList.add('glanz'); setTimeout(() => felder[c].classList.remove('glanz'), 460); }
-  delete z.spiel.neueEinheiten;
+// Je mehr auf einmal fertig wird, desto größer die Feier: Zahl vollständig < Reihe oder Block < mehrere < ganzes Rätsel.
+function feiere(punkte) {
+  const g = z.spiel, neu = g.neueEinheiten || [], d = g.werte[wahl], weit = c => Math.max(Math.abs(zeile(c) - zeile(wahl)), Math.abs(spalte(c) - spalte(wahl)));
+  delete g.neueEinheiten;
+  if (g.fertig) { finale(); [523, 659, 784, 1047].forEach((hz, i) => klang(hz, 1.8, .13, i * .13)); return; }
+  if (neu.length) {
+    welle([...new Set(neu.flatMap(u => EINHEITEN[u]))].map(c => [felder[c], weit(c)]), neu.length > 1 ? 10 : 7);
+    zeigePlus(felder[wahl], punkte);
+    [523, 659, 784, 988, 1175].slice(0, 2 + neu.length).forEach((hz, i) => klang(hz, .9, .1, .06 + i * .09));
+  } else if (!S.fehlend(g)[d]) {
+    welle(g.werte.flatMap((w, c) => w === d ? [[felder[c], weit(c)]] : []), 2);
+    klang(659, .7, .08, .08);
+  }
 }
 function nach() { maleSpiel(); speichern(); }
 const setzeNotizmodus = () => { if (S.spielbar(z.spiel)) { notizmodus = !notizmodus; maleSpiel(); } };
@@ -263,7 +273,7 @@ el.loeschen.onclick = loesche; el.undo.onclick = zurueck; el.notizen.onclick = s
 el.pause.onclick = () => pausiere(!z.spiel.pause); el.weiterspielen.onclick = () => pausiere(false);
 el.tippknopf.onclick = tipp; el.tippzu.onclick = () => { el.tipp.dataset.zu = '1'; maleSpiel(); };
 el.tippschritt.onclick = () => { schritt = (schritt + 1) % z.spiel.tipp.schritte.length; maleSpiel(); };
-el.aufdecken.onclick = () => { S.deckeAuf(z); glanz(); klang(440, .5, .08); nach(); };
+el.aufdecken.onclick = () => { const was = S.deckeAuf(z); klang(440, .5, .08); if (was === 'fertig') feiere(0); nach(); };
 document.addEventListener('keydown', e => {
   if (ansicht !== 'spiel' || el.dialog.open || !z.spiel || z.spiel.aufgabe || z.spiel.fertig || !el.auszeit.hidden) return;
   const cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase();

@@ -1,13 +1,13 @@
 :root {
   --grund: #F1F4F3; --flaeche: #FFFFFF; --tinte: #1B2727; --leise: #566664; --linie: #D3DBD8;
   --seladon: #25675D; --auf-seladon: #FFFFFF; --hauch: #E6EFEC; --glasur: #C3DCD5; --kaki: #A63A17; --kaki-hauch: #F9E5DE;
-  --nacht: #16292B; --stern: #8CCABB; --stern-schein: #8CCABB44; --stern-weiss: #E8EEEC; --schleier: rgb(12 22 22 / .55); --scherbe-hell: #DCEBE6; --scherbe-dunkel: #6FA79A;
+  --nacht: #16292B; --gold: #C2902F; --stern: #8CCABB; --stern-schein: #8CCABB44; --stern-weiss: #E8EEEC; --schleier: rgb(12 22 22 / .55); --scherbe-hell: #DCEBE6; --scherbe-dunkel: #6FA79A;
   --schrift: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --titel: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
   --raus: cubic-bezier(.2, .8, .2, 1); --rand: 1.5rem; color-scheme: light;
 }
 :root[data-design=dunkel] {
   --grund: #11191A; --flaeche: #1A2425; --tinte: #E8EEEC; --leise: #9DB0AC; --linie: #314041;
-  --seladon: #8CCABB; --auf-seladon: #0F2320; --hauch: #203032; --glasur: #2F4F4C; --kaki: #FF9C7C; --kaki-hauch: #3F2620; color-scheme: dark;
+  --seladon: #8CCABB; --auf-seladon: #0F2320; --hauch: #203032; --glasur: #2F4F4C; --kaki: #FF9C7C; --kaki-hauch: #3F2620; --gold: #E6C06A; color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -78,7 +78,9 @@ svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-wi
 #feld button:not([data-marke=""])::after { content: attr(data-marke); position: absolute; left: 10%; top: 8%; font-size: 3.4cqw; font-weight: 600; width: auto; height: auto; background: none; transform: none; }
 #feld .gewaehlt { box-shadow: inset 0 0 0 3px var(--seladon); } #feld .ziel.gewaehlt { box-shadow: inset 0 0 0 3px var(--tinte); }
 #feld button:focus-visible { outline: 0; }
-#feld .glanz { animation: glanz .45s var(--raus); } @keyframes glanz { from { background: var(--seladon); color: var(--auf-seladon); } }
+#feld .glanz { animation: glanz .9s var(--raus) var(--warten, 0ms); } @keyframes glanz { 22% { background: var(--seladon); color: var(--auf-seladon); transform: scale(1.12); z-index: 1; } 45% { background: var(--seladon); color: var(--auf-seladon); } }
+#konfetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 8; }
+.plus { position: fixed; z-index: 8; pointer-events: none; font: 400 2rem/1 var(--titel); color: var(--tinte); text-shadow: 0 0 6px var(--flaeche), 0 0 2px var(--flaeche), 0 0 12px var(--flaeche); translate: -50% -50%; animation: plus 1.4s var(--raus) both; } @keyframes plus { from { opacity: 0; transform: translateY(12px) scale(.7); } 18% { opacity: 1; transform: translateY(-10px) scale(1.1); } 70% { opacity: 1; } to { opacity: 0; transform: translateY(-46px); } }
 .notizen { position: absolute; inset: 4%; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); place-items: center; font-size: 2.75cqw; color: var(--leise); font-weight: 400; } .ziel .notizen { display: none; }
 .notizen .gleiche { color: var(--seladon); font-weight: 600; }
 #decke { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .5rem; text-align: center; background: var(--flaeche); border: 2px solid var(--tinte); border-radius: 6px; padding: 1rem; } #decke .haupt { margin-top: 1rem; }

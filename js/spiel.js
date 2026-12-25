@@ -6,7 +6,7 @@ import { rang } from './fortschritt.js';
 
 export const STUFEN = [null,
   { name: 'Anfänger', punkte: 10 }, { name: 'Fortgeschrittene', punkte: 20 }, { name: 'Semi-Profi', punkte: 35 },
-  { name: 'Profi', punkte: 55 }, { name: 'Großmeister', punkte: 80 }];
+  { name: 'Profi', punkte: 70 }, { name: 'Großmeister', punkte: 150 }];
 export const AUFGABEN = ['klang', 'paare', 'sterne', 'scherben', 'steine', 'wort', 'zwilling', 'atem', 'dehnen', 'weitblick'];
 export const TIPP_ABSTAND = 10 * 60000, MAX_TIPPS = 3, MAX_FEHLER = 3;
 const RUHE = 5 * 60000, SPRUNG = 5000;

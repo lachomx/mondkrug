@@ -23,9 +23,23 @@ const TEXTE = {
   verstecktesPaar: ['Verstecktes Paar', versteckt], versteckterDrilling: ['Versteckter Drilling', versteckt],
   xWing: ['X-Wing', fisch], swordfish: ['Swordfish', fisch],
   kette: ['Kette aus vier Feldern', (s, z) => `${inOrt(s.us[0])} und ${ort(s.us[1]).replace(/^(Z|S)/, 'in $1')} gibt es für ${z[0]} jeweils nur zwei Plätze. Die zwei markierten Felder ohne Buchstaben liegen in derselben Reihe oder im selben Block, also ist höchstens eines davon ${z[0]}. Darum steht ${z[0]} in A oder in B. Felder, die mit A und mit B eine Reihe oder einen Block teilen, scheiden aus.`],
+  langeKette: ['Lange Kette', langeKette],
   xyWing: ['XY-Wing', (s, z) => `In A, B und C sind je zwei Zahlen möglich. Egal, welche in A stimmt: B oder C wird dann ${z[0]}. Felder, die mit B und mit C eine Reihe oder einen Block teilen, können also nicht ${z[0]} sein.`],
   xyzWing: ['XYZ-Wing', (s, z) => `In A sind drei Zahlen möglich, in B und C je zwei davon, ${z[0]} ist immer dabei. Ist A nicht ${z[0]}, bleibt in B oder in C nur ${z[0]} übrig. Ein Feld, das mit allen dreien eine Reihe oder einen Block teilt, kann also nicht ${z[0]} sein.`],
 };
+
+// Die Glieder der langen Kette heißen A, B, C … in der Reihenfolge, in der der Text sie nennt.
+const buchstaben = s => { const f = [...new Set(s.kette)]; return s.kette.map(c => 'ABCDEFGHIJ'[f.indexOf(c)]); };
+function langeKette(s, z) {
+  const b = buchstaben(s), n = s.kette.length - 1, [a, e] = [b[0], b[n]];
+  const glied = i => s.kette[i] === s.kette[i + 1] ? `steht dort ${z[i + 1]}` : `steht ${z[i + 1]} in ${b[i + 1]}`;
+  let start = `Angenommen, in ${a} steht nicht ${z[0]}. Dann ${glied(0)}. `;
+  for (let i = 2; i < n; i += 2) start += `Dadurch geht in ${b[i]} keine ${z[i]}, also ${glied(i)}. `;
+  if (a === e) return start + `In ${a} steht also auf jeden Fall ${z[0]} oder ${z[n]}. Alles andere fällt dort weg.`;
+  if (s.zahlen[0] === s.zahlen[n]) return start + `Also steht ${z[0]} in ${a} oder in ${e}. Felder, die mit ${a} und mit ${e} eine Reihe oder einen Block teilen, scheiden für ${z[0]} aus.`;
+  const weg = s.streicht.map(([c]) => c === s.kette[0] ? `${z[n]} in ${a}` : `${z[0]} in ${e}`);
+  return start + `Also steht ${z[0]} in ${a} oder ${z[n]} in ${e}. ${a} und ${e} teilen eine Reihe oder einen Block. Darum ${weg.length > 1 ? 'fallen' : 'fällt'} ${liste(weg)} weg: Sonst ginge keins von beiden.`;
+}
 
 // Felder, die der Text beim Buchstaben nennt.
 const MARKEN = { kette: ['A', '', '', 'B'], xyWing: ['A', 'B', 'C'], xyzWing: ['A', 'B', 'C'] };
@@ -52,7 +66,7 @@ export function berechneTipp(werte) {
   const kette = [...[...noetig].sort((a, b) => a - b).map(i => schritte[i]), s];
   return { feld, zahl, schritte: kette.map((x, i) => {
     const [titel, text] = TEXTE[x.technik];
-    return { technik: x.technik, titel, felder: x.felder, streicht: x.streicht, noetig: true, marken: MARKEN[x.technik],
+    return { technik: x.technik, titel, felder: x.felder, streicht: x.streicht, noetig: true, marken: x.kette ? x.felder.map(c => buchstaben(x)[x.kette.indexOf(c)] || '') : MARKEN[x.technik],
       text: text(x, (x.zahlen || []).map(d => d === zahl ? '★' : d), i > 0) };
   }) };
 }

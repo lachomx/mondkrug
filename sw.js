@@ -1,8 +1,8 @@
 // Alles beim ersten Besuch laden, danach immer aus dem Speicher. Bei jeder Änderung an der App FASSUNG erhöhen.
-const FASSUNG = 'mondkrug-202612221510';
+const FASSUNG = 'mondkrug-202612251223';
 const bilder = Array.from({ length: 30 }, (_, i) => String(i).padStart(2, '0')).flatMap(n => [`bilder/${n}.webp`, `bilder/${n}g.webp`]);
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  ...['abgleich', 'app', 'aufgaben', 'fortschritt', 'konto', 'raetsel', 'speicher', 'spiel', 'sudoku', 'techniken', 'tipps', 'ton'].map(n => `js/${n}.js`),
+  ...['abgleich', 'app', 'aufgaben', 'feier', 'fortschritt', 'konto', 'raetsel', 'speicher', 'spiel', 'sudoku', 'techniken', 'tipps', 'ton'].map(n => `js/${n}.js`),
   'bilder/icon-180.png', 'bilder/icon-192.png', 'bilder/icon-512.png', ...bilder];
 
 const fuelle = () => caches.open(FASSUNG).then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache: 'reload' }))));
